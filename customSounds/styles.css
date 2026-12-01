@@ -1,0 +1,70 @@
+.vc-customsounds-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.vc-customsounds-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--background-mod-subtle, var(--background-secondary));
+}
+
+.vc-customsounds-muted {
+    color: var(--text-muted);
+}
+
+.vc-customsounds-section {
+    margin-top: 8px;
+}
+
+.vc-customsounds-current,
+.vc-customsounds-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.vc-customsounds-name,
+.vc-customsounds-who {
+    color: var(--text-normal, var(--text-default));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+}
+
+.vc-customsounds-name {
+    flex: 1;
+}
+
+.vc-customsounds-who {
+    font-weight: 600;
+}
+
+.vc-customsounds-volume {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.vc-customsounds-volume input {
+    accent-color: var(--brand-500, #5865f2);
+}
+
+.vc-customsounds-input {
+    flex: 1;
+    min-width: 180px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle, transparent);
+    background: var(--input-background, var(--background-tertiary));
+    color: var(--text-normal, var(--text-default));
+    font-size: 14px;
+}
