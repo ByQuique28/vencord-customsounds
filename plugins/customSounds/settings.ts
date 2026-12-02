@@ -27,6 +27,11 @@ export const settings = definePluginSettings({
         description: "Cortar el sonido después de X segundos (0 = reproducir la canción entera)",
         default: 10
     },
+    muteDiscordSound: {
+        type: OptionType.BOOLEAN,
+        description: "Quitar el sonido de Discord cuando suena uno tuyo (así no suenan los dos a la vez)",
+        default: true
+    },
     perUserInServers: {
         type: OptionType.BOOLEAN,
         description: "Si una persona con sonido propio te menciona en un servidor, usar su sonido en vez del de menciones",

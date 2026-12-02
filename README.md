@@ -34,7 +34,7 @@ Pon **tus propias canciones o audios** como sonido de notificación.
 
 Los audios se suben desde el propio Discord (Ajustes → Plugins → CustomSounds) y se guardan en tu PC. Cada sonido tiene su volumen, puedes cortarlo a los X segundos y no suena si ya tienes abierto ese chat. Respeta los chats silenciados y el modo No molestar.
 
-**Consejo:** en Ajustes de usuario → Notificaciones → Sonidos, desactiva el sonido «Mensaje» de Discord para que no suene a la vez que el tuyo.
+Cuando suena uno de tus sonidos, el sonido normal de Discord se quita solo para que no suenen los dos a la vez. Los mensajes sin sonido personalizado siguen sonando como siempre.
 
 ## Desinstalar
 

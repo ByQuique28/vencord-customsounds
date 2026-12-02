@@ -85,6 +85,26 @@ function pickSound(message: IncomingMessage, channel: Channel): [SoundKey, Saved
     return null;
 }
 
+/** The sound this plugin will play for a message, or null if it leaves it to Discord */
+function findSound(message: IncomingMessage) {
+    if (!message?.author) return null;
+
+    const me = UserStore.getCurrentUser();
+    if (!me || message.author.id === me.id) return null;
+    if (message.author.bot && settings.store.ignoreBots) return null;
+
+    const channel = ChannelStore.getChannel(message.channel_id);
+    if (!channel) return null;
+
+    // You're already looking at this chat, no need to ring
+    if (SelectedChannelStore.getChannelId() === channel.id) return null;
+
+    if (!shouldDiscordNotify(message)) return null;
+
+    const picked = pickSound(message, channel);
+    return picked && { channelId: channel.id, key: picked[0], sound: picked[1] };
+}
+
 const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: { user?: User; }) => {
     if (!user || user.id === UserStore.getCurrentUser()?.id) return;
 
@@ -137,6 +157,34 @@ export default definePlugin({
     tags: ["Notifications", "Customisation"],
     settings,
 
+    // Same spots the built-in OnePingPerDM plugin patches, so both can be enabled at once
+    patches: [
+        {
+            find: '"NotificationStore"',
+            replacement: [
+                {
+                    // Notifications set to "never": Discord only plays the sound here
+                    match: /\i\.\i\.getDesktopType\(\)===\i\.\i\.NEVER\)/,
+                    replace: "$&if($self.silenceDiscordSound(arguments[0]?.message))return;else "
+                },
+                {
+                    // Sound of the desktop notification
+                    match: /sound:(?=[^,]{0,250}?\i\?\i:void 0,volume:)/,
+                    replace: "sound:$self.silenceDiscordSound(arguments[0]?.message)?void 0:"
+                }
+            ]
+        }
+    ],
+
+    silenceDiscordSound(message?: IncomingMessage) {
+        try {
+            return !!message && settings.store.muteDiscordSound && findSound(message) !== null;
+        } catch (e) {
+            logger.error("Could not decide whether to silence Discord's sound", e);
+            return false;
+        }
+    },
+
     contextMenus: {
         "user-context": UserContextMenuPatch,
         "gdm-context": GroupDMContextMenuPatch,
@@ -145,25 +193,13 @@ export default definePlugin({
 
     flux: {
         MESSAGE_CREATE({ message, optimistic }: { message: IncomingMessage; optimistic: boolean; }) {
-            if (optimistic || !message?.author) return;
+            if (optimistic) return;
 
-            const me = UserStore.getCurrentUser();
-            if (!me || message.author.id === me.id) return;
-            if (message.author.bot && settings.store.ignoreBots) return;
+            const found = findSound(message);
+            if (!found) return;
 
-            const channel = ChannelStore.getChannel(message.channel_id);
-            if (!channel) return;
-
-            // You're already looking at this chat, no need to ring
-            if (SelectedChannelStore.getChannelId() === channel.id) return;
-
-            if (!shouldDiscordNotify(message)) return;
-
-            const picked = pickSound(message, channel);
-            if (!picked) return;
-
-            lastSoundChannelId = channel.id;
-            playSound(picked[0], picked[1], settings.store.volume, settings.store.maxDuration, false);
+            lastSoundChannelId = found.channelId;
+            playSound(found.key, found.sound, settings.store.volume, settings.store.maxDuration, false);
         },
 
         CHANNEL_SELECT({ channelId }: { channelId: string | null; }) {
