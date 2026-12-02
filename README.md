@@ -36,6 +36,19 @@ Los audios se suben desde el propio Discord (Ajustes → Plugins → CustomSound
 
 Cuando suena uno de tus sonidos, el sonido normal de Discord se quita solo para que no suenen los dos a la vez. Los mensajes sin sonido personalizado siguen sonando como siempre.
 
+### 🔥 Rachas
+
+Rachas como en TikTok para tus mensajes directos.
+
+- Un día cuenta cuando **los dos** os mandáis al menos **5 mensajes** por MD (puedes cambiar el mínimo).
+- Al lado de su nombre aparece un 🔥 con los **días seguidos**: en los mensajes (también en servidores) y en la lista de MD.
+- Si hoy todavía no habéis llegado al mínimo, la llama sale **apagada** para que no se te olvide. Pasa el ratón por encima para ver cuántos mensajes lleva cada uno.
+- La llama **cambia de color** según la racha: naranja → roja (7 días) → rosa (30) → morada (100) → azul (200) → dorada (365).
+
+Cuenta también los mensajes mandados desde el móvil, porque lee el historial del chat. Solo lee, no manda nada. Los días ya contados se guardan en tu PC, así que solo se descargan una vez. Cada uno ve su propia racha: para que la otra persona vea el fuego, también tiene que tener el plugin.
+
+> Después de actualizar, actívalo en Ajustes de usuario → Plugins → busca **Rachas**.
+
 ## Desinstalar
 
 Ejecuta el [instalador oficial de Vencord](https://vencord.dev/download) y elige *Uninstall* (o *Install* para volver al Vencord normal).

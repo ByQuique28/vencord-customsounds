@@ -1,0 +1,52 @@
+.vc-rachas {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    margin-left: 4px;
+    vertical-align: middle;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: default;
+}
+
+.vc-rachas-icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.vc-rachas-pending {
+    opacity: 0.45;
+    filter: grayscale(0.7);
+}
+
+.vc-rachas-glow .vc-rachas-icon {
+    filter: drop-shadow(0 0 3px #ffd700);
+}
+
+.vc-rachas-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+    color: var(--text-default, var(--text-normal));
+    font-size: 14px;
+}
+
+.vc-rachas-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.vc-rachas-legend-row .vc-rachas-icon {
+    width: 22px;
+    height: 22px;
+}
+
+.vc-rachas-legend-note {
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: 13px;
+}
