@@ -1,133 +1,215 @@
-﻿# Instala (o actualiza) Vencord con el plugin CustomSounds.
-# Uso normal: doble clic en instalar.bat
+# Instala o actualiza Vencord con los plugins de este repositorio.
+#
+# Instalar o actualizar (pegar en PowerShell):
+#   irm https://raw.githubusercontent.com/ByQuique28/vencord-customsounds/main/instalar.ps1 | iex
+#
+# Variables opcionales, solo para pruebas:
+#   $env:VCP_INSTALL_DIR  carpeta de Vencord a usar
+#   $env:VCP_SOURCE       carpeta local del repo en vez de descargarlo de GitHub
+#   $env:VCP_TEST = "1"   compila pero no toca Discord, los ajustes ni el escritorio
 
-param(
-    # Carpeta donde se descarga y compila Vencord. Discord cargará Vencord desde aquí, no la borres.
-    [string]$InstallDir = (Join-Path $env:USERPROFILE "Vencord"),
-    # Solo para pruebas: compila pero no toca Discord ni los ajustes
-    [switch]$NoInject
-)
+$Repo = "ByQuique28/vencord-customsounds"
+$Branch = "main"
 
-$ErrorActionPreference = "Stop"
-$PluginSource = Join-Path $PSScriptRoot "customSounds"
+function Install-VencordPlugins {
+    $ErrorActionPreference = "Stop"
+    $testMode = $env:VCP_TEST -eq "1"
 
-function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
-function Fail($text) {
-    Write-Host "`nERROR: $text" -ForegroundColor Red
-    if (-not $NoInject) { Read-Host "Pulsa Enter para cerrar" }
-    exit 1
-}
-function Run($exe, [string[]]$arguments) {
-    & $exe @arguments
-    if ($LASTEXITCODE -ne 0) { Fail "Falló: $exe $($arguments -join ' ')" }
-}
-
-Write-Host "Instalador de CustomSounds para Vencord" -ForegroundColor Magenta
-
-if (-not (Test-Path (Join-Path $PluginSource "index.tsx"))) {
-    Fail "No encuentro la carpeta customSounds junto a este instalador. Descomprime el ZIP entero antes de ejecutarlo."
-}
-
-# --- Requisitos ---
-Step "Comprobando Git y Node.js"
-$missing = @()
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $missing += "Git.Git" }
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { $missing += "OpenJS.NodeJS.LTS" }
-
-if ($missing.Count -gt 0) {
-    Write-Host "Falta por instalar: $($missing -join ', ')" -ForegroundColor Yellow
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Fail "Instala Git (https://git-scm.com) y Node.js (https://nodejs.org) y vuelve a ejecutar el instalador."
+    function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
+    function Run($exe, [string[]]$arguments) {
+        & $exe @arguments
+        if ($LASTEXITCODE -ne 0) { throw "Falló: $exe $($arguments -join ' ')" }
     }
-    $answer = Read-Host "¿Los instalo ahora con winget? (s/n)"
-    if ($answer -notmatch "^[sSyY]") { Fail "Instala Git y Node.js y vuelve a ejecutar el instalador." }
-    foreach ($id in $missing) { winget install --id $id -e --accept-source-agreements --accept-package-agreements }
-    Write-Host "`nListo. CIERRA esta ventana y vuelve a hacer doble clic en instalar.bat para continuar." -ForegroundColor Green
-    Read-Host "Pulsa Enter para cerrar"
-    exit 0
-}
 
-if (-not (Get-Command pnpm.cmd -ErrorAction SilentlyContinue)) {
-    Step "Instalando pnpm"
-    Run "npm.cmd" @("install", "-g", "pnpm")
-}
+    Write-Host "Instalador / actualizador de plugins para Vencord ($Repo)" -ForegroundColor Magenta
 
-# --- Vencord ---
-if (Test-Path (Join-Path $InstallDir ".git")) {
-    Step "Actualizando Vencord en $InstallDir"
-    Run "git" @("-C", $InstallDir, "pull", "--ff-only")
-} else {
-    if ((Test-Path $InstallDir) -and (Get-ChildItem $InstallDir -Force | Select-Object -First 1)) {
-        Fail "La carpeta $InstallDir ya existe y no es Vencord. Bórrala o muévela y vuelve a probar."
+    # --- Requisitos ---
+    Step "Comprobando Git y Node.js"
+    $missing = @()
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $missing += "Git.Git" }
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { $missing += "OpenJS.NodeJS.LTS" }
+
+    if ($missing.Count -gt 0) {
+        Write-Host "Falta por instalar: $($missing -join ', ')" -ForegroundColor Yellow
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            throw "Instala Git (https://git-scm.com) y Node.js (https://nodejs.org) y vuelve a ejecutar el comando."
+        }
+        $answer = Read-Host "¿Los instalo ahora con winget? (s/n)"
+        if ($answer -notmatch "^[sSyY]") { throw "Instala Git y Node.js y vuelve a ejecutar el comando." }
+        foreach ($id in $missing) { winget install --id $id -e --accept-source-agreements --accept-package-agreements }
+        Write-Host "`nListo. CIERRA esta ventana, abre otra de PowerShell y vuelve a pegar el comando para continuar." -ForegroundColor Green
+        return
     }
-    Step "Descargando Vencord en $InstallDir"
-    Run "git" @("clone", "--depth", "1", "https://github.com/Vendicated/Vencord.git", $InstallDir)
-}
 
-Step "Copiando el plugin CustomSounds"
-$pluginDest = Join-Path $InstallDir "src\userplugins\customSounds"
-if (Test-Path $pluginDest) { Remove-Item $pluginDest -Recurse -Force }
-New-Item -ItemType Directory -Force $pluginDest | Out-Null
-Copy-Item (Join-Path $PluginSource "*") $pluginDest -Recurse -Force
-
-Step "Compilando (la primera vez tarda un par de minutos)"
-Push-Location $InstallDir
-try {
-    Run "pnpm.cmd" @("install", "--frozen-lockfile")
-    Run "pnpm.cmd" @("build")
-} finally {
-    Pop-Location
-}
-
-if ($NoInject) {
-    Write-Host "`nCompilado en $InstallDir (modo prueba, no se ha tocado Discord)." -ForegroundColor Green
-    exit 0
-}
-
-# --- Ajustes ---
-Write-Host "`nAhora se va a CERRAR Discord para instalarlo." -ForegroundColor Yellow
-Read-Host "Pulsa Enter para continuar"
-Get-Process Discord, DiscordCanary, DiscordPTB -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep -Seconds 2
-
-# Este Vencord guarda los ajustes en su propia carpeta. La primera vez copiamos los del Vencord normal
-# para no perder los plugins que ya tenías activados.
-$oldVencord = Join-Path $env:APPDATA "Vencord"
-$newSettings = Join-Path $InstallDir "settings\settings.json"
-if (-not (Test-Path $newSettings) -and (Test-Path (Join-Path $oldVencord "settings"))) {
-    Step "Copiando tus ajustes, temas y plugins activados de Vencord"
-    foreach ($dir in "settings", "themes") {
-        $from = Join-Path $oldVencord $dir
-        if (-not (Test-Path $from)) { continue }
-        $to = Join-Path $InstallDir $dir
-        New-Item -ItemType Directory -Force $to | Out-Null
-        Copy-Item (Join-Path $from "*") $to -Recurse -Force
+    if (-not (Get-Command pnpm.cmd -ErrorAction SilentlyContinue)) {
+        Step "Instalando pnpm"
+        Run "npm.cmd" @("install", "-g", "pnpm")
     }
-}
 
-Step "Activando CustomSounds"
-New-Item -ItemType Directory -Force (Split-Path $newSettings) | Out-Null
-# Single quotes only: Windows PowerShell mangles double quotes in arguments to native programs
-$enableScript = @'
+    # --- ¿Dónde está Vencord? ---
+    # Si Discord ya carga un Vencord compilado por nosotros, usamos esa carpeta (así se actualiza en vez de duplicarse)
+    $patchedDir = $null
+    $asars = Get-ChildItem "$env:LOCALAPPDATA\Discord*\app-*\resources\app.asar" -ErrorAction SilentlyContinue
+    foreach ($asar in $asars) {
+        $text = [IO.File]::ReadAllText($asar.FullName)
+        $m = [regex]::Match($text, '([A-Za-z]:(?:\\\\|\\)[^"\x00-\x1f]+?)(?:\\\\|\\)dist(?:\\\\|\\)patcher\.js')
+        if ($m.Success) {
+            $dir = $m.Groups[1].Value -replace '\\\\', '\'
+            if (Test-Path (Join-Path $dir ".git")) { $patchedDir = $dir; break }
+        }
+    }
+
+    $installDir = if ($env:VCP_INSTALL_DIR) { $env:VCP_INSTALL_DIR }
+        elseif ($patchedDir) { $patchedDir }
+        else { Join-Path $env:USERPROFILE "Vencord" }
+    $alreadyInstalled = (-not $testMode) -and ($patchedDir -eq $installDir)
+
+    # --- Vencord ---
+    if (Test-Path (Join-Path $installDir ".git")) {
+        Step "Actualizando Vencord en $installDir"
+        Run "git" @("-C", $installDir, "pull", "--ff-only")
+    } else {
+        if ((Test-Path $installDir) -and (Get-ChildItem $installDir -Force | Select-Object -First 1)) {
+            throw "La carpeta $installDir ya existe y no es Vencord. Bórrala o muévela y vuelve a probar."
+        }
+        Step "Descargando Vencord en $installDir"
+        Run "git" @("clone", "--depth", "1", "https://github.com/Vendicated/Vencord.git", $installDir)
+    }
+
+    # --- Plugins ---
+    $tempDir = $null
+    if ($env:VCP_SOURCE) {
+        $source = $env:VCP_SOURCE
+    } else {
+        Step "Descargando los últimos plugins de $Repo"
+        $tempDir = Join-Path $env:TEMP "vcp-$(Get-Random)"
+        New-Item -ItemType Directory $tempDir | Out-Null
+        $zip = Join-Path $tempDir "repo.zip"
+        Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
+        Expand-Archive $zip $tempDir
+        $source = (Get-ChildItem $tempDir -Directory | Select-Object -First 1).FullName
+    }
+
+    Step "Copiando plugins"
+    $userplugins = Join-Path $installDir "src\userplugins"
+    New-Item -ItemType Directory -Force $userplugins | Out-Null
+    $marker = ".instalado-por-vcp"
+    $pluginDirs = @(Get-ChildItem (Join-Path $source "plugins") -Directory)
+    $pluginNames = @()
+
+    # Quitar plugins que instalamos antes y ya no están en el repositorio
+    foreach ($old in Get-ChildItem $userplugins -Directory) {
+        if ((Test-Path (Join-Path $old.FullName $marker)) -and -not ($pluginDirs.Name -contains $old.Name)) {
+            Write-Host "  - $($old.Name) (ya no está en el repositorio)"
+            Remove-Item $old.FullName -Recurse -Force
+        }
+    }
+    foreach ($plugin in $pluginDirs) {
+        $dest = Join-Path $userplugins $plugin.Name
+        if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+        Copy-Item $plugin.FullName $dest -Recurse
+        New-Item -ItemType File (Join-Path $dest $marker) | Out-Null
+        # The first line starting with name: "..." is the one inside definePlugin
+        $m = Select-String -Path (Join-Path $dest "index.ts*") -Pattern '^\s*name:\s*"([^"]+)"' | Select-Object -First 1
+        if ($m) { $pluginNames += $m.Matches[0].Groups[1].Value }
+        Write-Host "  + $($plugin.Name)"
+    }
+    if ($tempDir) { Remove-Item $tempDir -Recurse -Force }
+
+    Step "Compilando (la primera vez tarda un par de minutos)"
+    Push-Location $installDir
+    try {
+        Run "pnpm.cmd" @("install", "--frozen-lockfile")
+        Run "pnpm.cmd" @("build")
+    } finally {
+        Pop-Location
+    }
+
+    if ($testMode) {
+        Write-Host "`nCompilado en $installDir (modo prueba, no se ha tocado Discord). Plugins: $($pluginNames -join ', ')" -ForegroundColor Green
+        return
+    }
+
+    # --- Acceso directo para actualizar ---
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    $shortcutPath = Join-Path $desktop "Actualizar Vencord.lnk"
+    if (-not (Test-Path $shortcutPath)) {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = "powershell.exe"
+        $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"irm https://raw.githubusercontent.com/$Repo/$Branch/instalar.ps1 | iex`""
+        $shortcut.IconLocation = "shell32.dll,238"
+        $shortcut.Save()
+        Write-Host "`nCreado en el escritorio: 'Actualizar Vencord' (doble clic para actualizar)" -ForegroundColor Green
+    }
+
+    if ($alreadyInstalled) {
+        Write-Host "`n¡Actualizado! Para ver los cambios hay que reiniciar Discord." -ForegroundColor Green
+        $answer = Read-Host "¿Reinicio Discord ahora? (s/n)"
+        if ($answer -match "^[sSyY]") {
+            $running = Get-Process Discord, DiscordCanary, DiscordPTB -ErrorAction SilentlyContinue
+            $flavors = $running.ProcessName | Sort-Object -Unique
+            $running | Stop-Process -Force
+            Start-Sleep -Seconds 2
+            foreach ($flavor in $flavors) {
+                Start-Process (Join-Path $env:LOCALAPPDATA "$flavor\Update.exe") -ArgumentList "--processStart", "$flavor.exe"
+            }
+        } else {
+            Write-Host "Vale. Cuando quieras, pulsa Ctrl+R dentro de Discord o reinícialo." -ForegroundColor Yellow
+        }
+        return
+    }
+
+    # --- Primera instalación ---
+    Write-Host "`nAhora se va a CERRAR Discord para instalarlo." -ForegroundColor Yellow
+    Read-Host "Pulsa Enter para continuar"
+    Get-Process Discord, DiscordCanary, DiscordPTB -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 2
+
+    # Este Vencord guarda los ajustes en su propia carpeta. La primera vez copiamos los del Vencord normal
+    # para no perder los plugins que ya tenías activados.
+    $oldVencord = Join-Path $env:APPDATA "Vencord"
+    $settingsFile = Join-Path $installDir "settings\settings.json"
+    if (-not (Test-Path $settingsFile) -and (Test-Path (Join-Path $oldVencord "settings"))) {
+        Step "Copiando tus ajustes, temas y plugins activados de Vencord"
+        foreach ($dir in "settings", "themes") {
+            $from = Join-Path $oldVencord $dir
+            if (-not (Test-Path $from)) { continue }
+            $to = Join-Path $installDir $dir
+            New-Item -ItemType Directory -Force $to | Out-Null
+            Copy-Item (Join-Path $from "*") $to -Recurse -Force
+        }
+    }
+
+    Step "Activando: $($pluginNames -join ', ')"
+    New-Item -ItemType Directory -Force (Split-Path $settingsFile) | Out-Null
+    # Single quotes only: Windows PowerShell mangles double quotes in arguments to native programs
+    $enableScript = @'
 const fs = require('fs');
-const file = process.argv[1];
+const [file, ...names] = process.argv.slice(1);
 const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 s.plugins ??= {};
-s.plugins.CustomSounds = { ...s.plugins.CustomSounds, enabled: true };
+for (const name of names) s.plugins[name] ??= { enabled: true };
 fs.writeFileSync(file, JSON.stringify(s, null, 4));
 '@
-Run "node" @("-e", $enableScript, $newSettings)
+    Run "node" (@("-e", $enableScript, $settingsFile) + $pluginNames)
 
-Step "Instalando en Discord"
-Write-Host "Elige tu Discord con las flechas y pulsa Enter (normalmente el que pone 'Discord')." -ForegroundColor Yellow
-Push-Location $InstallDir
-try {
-    Run "pnpm.cmd" @("inject")
-} finally {
-    Pop-Location
+    Step "Instalando en Discord"
+    Write-Host "Elige tu Discord con las flechas y pulsa Enter (normalmente el que pone 'Discord')." -ForegroundColor Yellow
+    Push-Location $installDir
+    try {
+        Run "pnpm.cmd" @("inject")
+    } finally {
+        Pop-Location
+    }
+
+    Write-Host "`n¡Listo! En Discord: Ajustes de usuario -> Plugins para configurar los plugins nuevos." -ForegroundColor Green
+    Write-Host "No borres la carpeta ${installDir}: Discord carga Vencord desde ahí." -ForegroundColor Yellow
 }
 
-Write-Host "`n¡Listo! Abre Discord -> Ajustes de usuario -> Plugins -> CustomSounds (engranaje) para poner tus sonidos." -ForegroundColor Green
-Write-Host "No borres la carpeta ${InstallDir}: Discord carga Vencord desde ahí." -ForegroundColor Yellow
-Write-Host "Para actualizar, vuelve a hacer doble clic en instalar.bat." -ForegroundColor Yellow
-Read-Host "Pulsa Enter para cerrar"
+try {
+    Install-VencordPlugins
+} catch {
+    Write-Host "`nERROR: $($_.Exception.Message)" -ForegroundColor Red
+}
+if ($env:VCP_TEST -ne "1") { Read-Host "`nPulsa Enter para cerrar" }

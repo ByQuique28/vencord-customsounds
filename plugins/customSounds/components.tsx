@@ -1,6 +1,6 @@
 /*
  * Vencord, a Discord client mod
- * Copyright (c) 2026 quiptroide
+ * Copyright (c) 2026 ByQuique28
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -17,6 +17,13 @@ import { getSound, playSound, SavedSound, setSound, SoundKey, stopSound, useSoun
 const cl = classNameFactory("vc-customsounds-");
 
 const MAX_FILE_MB = 25;
+
+const KEY_ICONS: Record<string, string> = { user: "👤", channel: "👥", guild: "🏠" };
+const MODAL_TITLES: Record<string, string> = {
+    user: "Cuando esta persona te escriba",
+    channel: "Cuando alguien escriba en este grupo",
+    guild: "Cuando te mencionen en este servidor (o con cada mensaje si lo tienes en «Todos los mensajes»)"
+};
 
 function preview(key: string, sound: SavedSound) {
     // ignore the length limit so you can hear the whole thing while testing
@@ -135,7 +142,7 @@ export function SoundEditor({ soundKey, title, description, label }: {
 
 export function SettingsPanel() {
     const sounds = useSounds();
-    const custom = Object.entries(sounds).filter(([key]) => key.startsWith("user:") || key.startsWith("channel:"));
+    const custom = Object.entries(sounds).filter(([key]) => /^(user|channel|guild):/.test(key));
 
     return (
         <div className={cl("panel")}>
@@ -148,15 +155,16 @@ export function SettingsPanel() {
             <SoundEditor soundKey="groupdm" title="Grupos de MD" description="Cuando alguien escribe en un grupo privado." />
             <SoundEditor soundKey="mention" title="Menciones en servidores" description="Cuando te mencionan (o a un rol tuyo, o @everyone) en un servidor." />
 
-            <Heading tag="h3" className={cl("section")}>Sonidos por persona y por grupo</Heading>
+            <Heading tag="h3" className={cl("section")}>Sonidos por persona, grupo y servidor</Heading>
             <Paragraph className={cl("muted")}>
-                Haz clic derecho sobre una persona (o sobre un grupo en la lista de MD) → «Sonido de notificación…».
+                Haz clic derecho sobre una persona, un grupo de la lista de MD o el icono de un servidor → «Sonido de notificación…».
+                El sonido de un servidor suena cuando te mencionan allí, o con cada mensaje si en Discord tienes ese servidor en «Todos los mensajes».
             </Paragraph>
 
             {custom.length === 0 && <Paragraph className={cl("muted")}>Todavía no has puesto ninguno.</Paragraph>}
             {custom.map(([key, sound]) => (
                 <div key={key} className={cl("current")}>
-                    <span className={cl("who")}>{key.startsWith("user:") ? "👤" : "👥"} {sound.label ?? key}</span>
+                    <span className={cl("who")}>{KEY_ICONS[key.split(":")[0]]} {sound.label ?? key}</span>
                     <span className={cl("name")} title={sound.name}>🎵 {sound.name}</span>
                     <Button size="small" variant="secondary" onClick={() => preview(key, sound)}>▶ Probar</Button>
                     <Button size="small" variant="secondary" onClick={stopSound}>■ Parar</Button>
@@ -179,7 +187,7 @@ function SoundModal({ modalProps, soundKey, label }: { modalProps: RenderModalPr
             <SoundEditor
                 soundKey={soundKey}
                 label={label}
-                title={soundKey.startsWith("user:") ? "Cuando esta persona te escriba" : "Cuando alguien escriba en este grupo"}
+                title={MODAL_TITLES[soundKey.split(":")[0]]}
             />
         </Modal>
     );

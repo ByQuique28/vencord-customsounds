@@ -1,3 +1,2 @@
 @echo off
-chcp 65001 >nul
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0instalar.ps1" %*
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/ByQuique28/vencord-customsounds/main/instalar.ps1 | iex"

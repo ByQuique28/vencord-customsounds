@@ -1,6 +1,6 @@
 /*
  * Vencord, a Discord client mod
- * Copyright (c) 2026 quiptroide
+ * Copyright (c) 2026 ByQuique28
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -8,7 +8,7 @@ import "./styles.css";
 
 import { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import definePlugin from "@utils/types";
-import type { Channel, User } from "@vencord/discord-types";
+import type { Channel, Guild, User } from "@vencord/discord-types";
 import { ChannelType } from "@vencord/discord-types/enums";
 import { findByCodeLazy } from "@webpack";
 import { ChannelStore, GuildMemberStore, Menu, SelectedChannelStore, UserStore } from "@webpack/common";
@@ -68,10 +68,14 @@ function pickSound(message: IncomingMessage, channel: Channel): [SoundKey, Saved
             if (settings.store.perUserInGroups) candidates.push(userKey);
             candidates.push("groupdm");
             break;
-        default:
-            if (!channel.guild_id || !isMentioned(message, myId, channel.guild_id)) return null;
-            if (settings.store.perUserInServers && userSound) candidates.push(userKey);
-            candidates.push("mention");
+        default: {
+            if (!channel.guild_id) return null;
+            const mentioned = isMentioned(message, myId, channel.guild_id);
+            if (mentioned && settings.store.perUserInServers && userSound) candidates.push(userKey);
+            // Rings whenever Discord would notify: mentions, or every message if the server is set to "All messages"
+            candidates.push(`guild:${channel.guild_id}`);
+            if (mentioned) candidates.push("mention");
+        }
     }
 
     for (const key of candidates) {
@@ -113,16 +117,30 @@ const GroupDMContextMenuPatch: NavContextMenuPatchCallback = (children, { channe
     );
 };
 
+const GuildContextMenuPatch: NavContextMenuPatchCallback = (children, { guild }: { guild?: Guild; }) => {
+    if (!guild) return;
+
+    children.push(
+        <Menu.MenuSeparator />,
+        <Menu.MenuItem
+            id="vc-customsounds-guild"
+            label={getSound(`guild:${guild.id}`) ? "Cambiar sonido del servidor…" : "Sonido de notificación del servidor…"}
+            action={() => openSoundModal(`guild:${guild.id}`, guild.name)}
+        />
+    );
+};
+
 export default definePlugin({
     name: "CustomSounds",
-    description: "Pon tus propias canciones o audios como sonido de notificación: uno para MD, otro para grupos, otro para menciones y uno especial para cada persona o grupo.",
-    authors: [{ name: "quiptroide", id: 0n }],
+    description: "Pon tus propias canciones o audios como sonido de notificación: uno para MD, otro para grupos, otro para menciones y uno especial para cada persona, grupo o servidor.",
+    authors: [{ name: "ByQuique28", id: 0n }],
     tags: ["Notifications", "Customisation"],
     settings,
 
     contextMenus: {
         "user-context": UserContextMenuPatch,
-        "gdm-context": GroupDMContextMenuPatch
+        "gdm-context": GroupDMContextMenuPatch,
+        "guild-context": GuildContextMenuPatch
     },
 
     flux: {

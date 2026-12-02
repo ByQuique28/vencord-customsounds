@@ -1,6 +1,6 @@
 /*
  * Vencord, a Discord client mod
- * Copyright (c) 2026 quiptroide
+ * Copyright (c) 2026 ByQuique28
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -17,8 +17,9 @@ export const logger = new Logger("CustomSounds");
  *  "mention"       -> mention in a server
  *  "user:<id>"     -> messages from a specific person
  *  "channel:<id>"  -> a specific group DM
+ *  "guild:<id>"    -> a specific server
  */
-export type SoundKey = "dm" | "groupdm" | "mention" | `user:${string}` | `channel:${string}`;
+export type SoundKey = "dm" | "groupdm" | "mention" | `user:${string}` | `channel:${string}` | `guild:${string}`;
 
 export interface SavedSound {
     /** File name or URL shown in the UI */
