@@ -96,6 +96,8 @@ function Install-VencordPlugins {
     $marker = ".instalado-por-vcp"
     $pluginDirs = @(Get-ChildItem (Join-Path $source "plugins") -Directory)
     $pluginNames = @()
+    # Plugins this installer had never installed here before, they get turned on automatically
+    $newPluginNames = @()
 
     # Quitar plugins que instalamos antes y ya no están en el repositorio
     foreach ($old in Get-ChildItem $userplugins -Directory) {
@@ -106,13 +108,17 @@ function Install-VencordPlugins {
     }
     foreach ($plugin in $pluginDirs) {
         $dest = Join-Path $userplugins $plugin.Name
+        $isNew = -not (Test-Path (Join-Path $dest $marker))
         if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
         Copy-Item $plugin.FullName $dest -Recurse
         New-Item -ItemType File (Join-Path $dest $marker) | Out-Null
         # The first line starting with name: "..." is the one inside definePlugin
         $m = Select-String -Path (Join-Path $dest "index.ts*") -Pattern '^\s*name:\s*"([^"]+)"' | Select-Object -First 1
-        if ($m) { $pluginNames += $m.Matches[0].Groups[1].Value }
-        Write-Host "  + $($plugin.Name)"
+        if ($m) {
+            $pluginNames += $m.Matches[0].Groups[1].Value
+            if ($isNew) { $newPluginNames += $m.Matches[0].Groups[1].Value }
+        }
+        Write-Host "  + $($plugin.Name)$(if ($isNew) { ' (nuevo)' })"
     }
     if ($tempDir) { Remove-Item $tempDir -Recurse -Force }
 
@@ -125,8 +131,29 @@ function Install-VencordPlugins {
         Pop-Location
     }
 
+    $settingsFile = Join-Path $installDir "settings\settings.json"
+
+    # mode "force" turns the plugins on; "keep" only turns on the ones that have no setting yet
+    function Enable-Plugins($mode, [string[]]$names) {
+        New-Item -ItemType Directory -Force (Split-Path $settingsFile) | Out-Null
+        # Single quotes only: Windows PowerShell mangles double quotes in arguments to native programs
+        $enableScript = @'
+const fs = require('fs');
+const [file, mode, ...names] = process.argv.slice(1);
+const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+s.plugins ??= {};
+for (const name of names) {
+    if (mode === 'force') s.plugins[name] = { ...s.plugins[name], enabled: true };
+    else s.plugins[name] ??= { enabled: true };
+}
+fs.writeFileSync(file, JSON.stringify(s, null, 4));
+'@
+        Run "node" (@("-e", $enableScript, $settingsFile, $mode) + $names)
+    }
+
     if ($testMode) {
-        Write-Host "`nCompilado en $installDir (modo prueba, no se ha tocado Discord). Plugins: $($pluginNames -join ', ')" -ForegroundColor Green
+        Write-Host "`nCompilado en $installDir (modo prueba, no se ha tocado Discord). Plugins: $($pluginNames -join ', '). Nuevos: $($newPluginNames -join ', ')" -ForegroundColor Green
+        if ($env:VCP_TEST_ENABLE -eq "1" -and $newPluginNames.Count -gt 0) { Enable-Plugins "force" $newPluginNames }
         return
     }
 
@@ -145,17 +172,29 @@ function Install-VencordPlugins {
 
     if ($alreadyInstalled) {
         Write-Host "`n¡Actualizado! Para ver los cambios hay que reiniciar Discord." -ForegroundColor Green
+        if ($newPluginNames.Count -gt 0) {
+            Write-Host "Plugins nuevos: $($newPluginNames -join ', '). Se activan solos al reiniciar Discord." -ForegroundColor Magenta
+        }
         $answer = Read-Host "¿Reinicio Discord ahora? (s/n)"
         if ($answer -match "^[sSyY]") {
             $running = Get-Process Discord, DiscordCanary, DiscordPTB -ErrorAction SilentlyContinue
-            $flavors = $running.ProcessName | Sort-Object -Unique
-            $running | Stop-Process -Force
+            $flavors = @($running.ProcessName | Sort-Object -Unique)
+            if ($flavors.Count -eq 0) { $flavors = @("Discord") }
+            if ($running) { $running | Stop-Process -Force }
             Start-Sleep -Seconds 2
+            # With Discord closed it can't overwrite the settings we change
+            if ($newPluginNames.Count -gt 0) {
+                Step "Activando: $($newPluginNames -join ', ')"
+                Enable-Plugins "force" $newPluginNames
+            }
             foreach ($flavor in $flavors) {
                 Start-Process (Join-Path $env:LOCALAPPDATA "$flavor\Update.exe") -ArgumentList "--processStart", "$flavor.exe"
             }
         } else {
             Write-Host "Vale. Cuando quieras, pulsa Ctrl+R dentro de Discord o reinícialo." -ForegroundColor Yellow
+            if ($newPluginNames.Count -gt 0) {
+                Write-Host "Los plugins nuevos tendrás que activarlos tú en Ajustes de usuario -> Plugins: $($newPluginNames -join ', ')" -ForegroundColor Yellow
+            }
         }
         return
     }
@@ -169,7 +208,6 @@ function Install-VencordPlugins {
     # Este Vencord guarda los ajustes en su propia carpeta. La primera vez copiamos los del Vencord normal
     # para no perder los plugins que ya tenías activados.
     $oldVencord = Join-Path $env:APPDATA "Vencord"
-    $settingsFile = Join-Path $installDir "settings\settings.json"
     if (-not (Test-Path $settingsFile) -and (Test-Path (Join-Path $oldVencord "settings"))) {
         Step "Copiando tus ajustes, temas y plugins activados de Vencord"
         foreach ($dir in "settings", "themes") {
@@ -181,18 +219,9 @@ function Install-VencordPlugins {
         }
     }
 
+    # Keeps your choice for plugins you already had set up (from a previous Vencord)
     Step "Activando: $($pluginNames -join ', ')"
-    New-Item -ItemType Directory -Force (Split-Path $settingsFile) | Out-Null
-    # Single quotes only: Windows PowerShell mangles double quotes in arguments to native programs
-    $enableScript = @'
-const fs = require('fs');
-const [file, ...names] = process.argv.slice(1);
-const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-s.plugins ??= {};
-for (const name of names) s.plugins[name] ??= { enabled: true };
-fs.writeFileSync(file, JSON.stringify(s, null, 4));
-'@
-    Run "node" (@("-e", $enableScript, $settingsFile) + $pluginNames)
+    Enable-Plugins "keep" $pluginNames
 
     Step "Instalando en Discord"
     Write-Host "Elige tu Discord con las flechas y pulsa Enter (normalmente el que pone 'Discord')." -ForegroundColor Yellow
